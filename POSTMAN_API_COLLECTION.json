@@ -1,0 +1,733 @@
+/**
+ * Postman Collection for Drug Supply Chain Management System
+ * Import this file into Postman to access all API endpoints
+ */
+
+{
+  "info": {
+    "name": "Drug Supply Chain Management System - API Collection",
+    "description": "Complete API collection for blockchain-powered drug supply chain with METMAK token integration",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"John Doe\",\"email\": \"john@example.com\",\"password\": \"securePassword123\",\"role\": \"MANUFACTURER\",\"walletAddress\": \"0x742d35Cc6634C0532925a3b844Bc9e4Db34e9c00\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"john@example.com\",\"password\": \"securePassword123\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Connect MetaMask Wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"walletAddress\": \"0x742d35Cc6634C0532925a3b844Bc9e4Db34e9c00\",\"message\": \"Sign this message to login\",\"signature\": \"0x...\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/wallet-connect",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "wallet-connect"]
+            }
+          }
+        },
+        {
+          "name": "Get User Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/user-profile",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "user-profile"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Drug Management",
+      "item": [
+        {
+          "name": "Create Drug Batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Aspirin Batch 001\",\"description\": \"500mg tablets, analgesic\",\"quantity\": 10000,\"unitPrice\": 0.50,\"expiryDate\": \"2025-12-31\",\"manufacturingDate\": \"2024-01-15\",\"batchNumber\": \"ASP-2024-001\",\"ipfsHash\": \"QmXxxxxxxxxxxx\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/drugs/create-batch",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "drugs", "create-batch"]
+            }
+          }
+        },
+        {
+          "name": "Get Batch Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/drugs/batch/{{batchId}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "drugs", "batch", "{{batchId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Batch History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/drugs/batch/{{batchId}}/history",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "drugs", "batch", "{{batchId}}", "history"]
+            }
+          }
+        },
+        {
+          "name": "Transfer Drug Batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"recipientAddress\": \"0x742d35Cc6634C0532925a3b844Bc9e4Db34e9c00\",\"quantity\": 5000,\"notes\": \"Direct shipment to Distributor A\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/drugs/batch/{{batchId}}/transfer",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "drugs", "batch", "{{batchId}}", "transfer"]
+            }
+          }
+        },
+        {
+          "name": "Verify Batch",
+          "request": {
+            "method": "post",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/drugs/batch/{{batchId}}/verify",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "drugs", "batch", "{{batchId}}", "verify"]
+            }
+          }
+        },
+        {
+          "name": "Recall Batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"Quality issue detected\",\"severity\": \"HIGH\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/drugs/batch/{{batchId}}/recall",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "drugs", "batch", "{{batchId}}", "recall"]
+            }
+          }
+        },
+        {
+          "name": "Get User Batches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/drugs/user/{{userAddress}}/batches",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "drugs", "user", "{{userAddress}}", "batches"]
+            }
+          }
+        },
+        {
+          "name": "Search Batches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/drugs/search?q=Aspirin&status=ACTIVE",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "drugs", "search"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Aspirin"
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Token Management",
+      "item": [
+        {
+          "name": "Get Wallet Balance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/tokens/balance/{{walletAddress}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "tokens", "balance", "{{walletAddress}}"]
+            }
+          }
+        },
+        {
+          "name": "Transfer Tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fromAddress\": \"0x742d35Cc6634C0532925a3b844Bc9e4Db34e9c00\",\"toAddress\": \"0x...\",\"amount\": 100,\"reason\": \"Drug batch payment\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/tokens/transfer",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "tokens", "transfer"]
+            }
+          }
+        },
+        {
+          "name": "Reward for Verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"userAddress\": \"0x742d35Cc6634C0532925a3b844Bc9e4Db34e9c00\",\"rewardType\": \"quality_check\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/tokens/reward",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "tokens", "reward"]
+            }
+          }
+        },
+        {
+          "name": "Calculate Transaction Fee",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/tokens/fee-calculator?amount=100",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "tokens", "fee-calculator"],
+              "query": [
+                {
+                  "key": "amount",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Token Economics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/tokens/economics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "tokens", "economics"]
+            }
+          }
+        },
+        {
+          "name": "Get Transaction History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/tokens/history/{{walletAddress}}?limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "tokens", "history", "{{walletAddress}}"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Calculate Staking Rewards",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"stakedAmount\": 1000,\"stakingPeriodDays\": 365,\"apy\": 12}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/tokens/staking/calculate-rewards",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "tokens", "staking", "calculate-rewards"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "IoT Sensors",
+      "item": [
+        {
+          "name": "Register Sensor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"deviceId\": \"SENSOR_001\",\"sensorInfo\": {\"name\": \"Warehouse Temperature Monitor\",\"location\": \"Warehouse A, Shelf 5\",\"type\": \"TEMPERATURE\",\"manufacturer\": \"SensiX\",\"accuracy\": 0.5}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/iot/sensor/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "iot", "sensor", "register"]
+            }
+          }
+        },
+        {
+          "name": "Submit Sensor Data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"deviceId\": \"SENSOR_001\",\"batchId\": \"0x123...\",\"sensorPayload\": {\"temperature\": 22.5,\"humidity\": 65,\"latitude\": 40.7128,\"longitude\": -74.0060,\"altitude\": 10,\"pressure\": 1013.25,\"timestamp\": \"2024-01-15T10:30:00Z\"}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/iot/sensor/data",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "iot", "sensor", "data"]
+            }
+          }
+        },
+        {
+          "name": "Get Batch Sensor Data",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/iot/batch/{{batchId}}/sensor-data?deviceId=SENSOR_001&limit=100",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "iot", "batch", "{{batchId}}", "sensor-data"],
+              "query": [
+                {
+                  "key": "deviceId",
+                  "value": "SENSOR_001"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Active Sensors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/iot/sensors/active?type=TEMPERATURE",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "iot", "sensors", "active"],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "TEMPERATURE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Sensor Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/iot/sensor/{{deviceId}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "iot", "sensor", "{{deviceId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Compliance & Verification",
+      "item": [
+        {
+          "name": "Update Compliance Score",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"mfgScore\": 95,\"transportScore\": 85,\"storageScore\": 90,\"handlingScore\": 88}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/compliance/batch/{{batchId}}/compliance-score",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "compliance", "batch", "{{batchId}}", "compliance-score"]
+            }
+          }
+        },
+        {
+          "name": "Report Anomaly",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"anomalyType\": \"TEMPERATURE_BREACH\",\"severity\": 4,\"description\": \"Temperature dropped to -2°C for 30 minutes\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/compliance/batch/{{batchId}}/report-anomaly",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "compliance", "batch", "{{batchId}}", "report-anomaly"]
+            }
+          }
+        },
+        {
+          "name": "Get Batch Anomalies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/compliance/batch/{{batchId}}/anomalies",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "compliance", "batch", "{{batchId}}", "anomalies"]
+            }
+          }
+        },
+        {
+          "name": "Resolve Anomaly",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"resolution\": \"Temperature restored to normal range\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/compliance/anomaly/{{anomalyId}}/resolve",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "compliance", "anomaly", "{{anomalyId}}", "resolve"]
+            }
+          }
+        },
+        {
+          "name": "Approve Batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"verificationLevel\": \"CERTIFIED\",\"remarks\": \"All compliance checks passed\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/compliance/batch/{{batchId}}/approve",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "compliance", "batch", "{{batchId}}", "approve"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard Overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/overview",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "dashboard", "overview"]
+            }
+          }
+        },
+        {
+          "name": "Get Supply Chain Visualization",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/supply-chain",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "dashboard", "supply-chain"]
+            }
+          }
+        },
+        {
+          "name": "Get Dashboard Statistics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/statistics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "dashboard", "statistics"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Server Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "API Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/health",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "health"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "walletAddress",
+      "value": "0x742d35Cc6634C0532925a3b844Bc9e4Db34e9c00",
+      "type": "string"
+    },
+    {
+      "key": "batchId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userAddress",
+      "value": "0x742d35Cc6634C0532925a3b844Bc9e4Db34e9c00",
+      "type": "string"
+    },
+    {
+      "key": "deviceId",
+      "value": "SENSOR_001",
+      "type": "string"
+    },
+    {
+      "key": "anomalyId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

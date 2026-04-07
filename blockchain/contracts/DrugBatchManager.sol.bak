@@ -1,0 +1,503 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+/**
+ * @title DrugBatchManager
+ * @dev Manages drug batch lifecycle and ownership
+ * Features:
+ * - Create drug batches
+ * - Transfer ownership
+ * - Track transfer history
+ * - Compliance verification
+ * - Emergency recall
+ */
+
+import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/Counters.sol";
+
+interface IERC20 {
+    function transferFrom(address from, address to, uint256 amount) external returns (bool);
+    function transfer(address to, uint256 amount) external returns (bool);
+}
+
+contract DrugBatchManager is Ownable, ReentrancyGuard {
+    
+    using Counters for Counters.Counter;
+    
+    // ============ Enums ============
+    
+    enum DrugStatus {
+        CREATED,
+        IN_TRANSIT,
+        IN_WAREHOUSE,
+        DISPENSED,
+        RECALLED,
+        EXPIRED
+    }
+    
+    enum UserRole {
+        SUPPLIER,
+        MANUFACTURER,
+        DISTRIBUTOR,
+        PHARMACY,
+        REGULATOR,
+        PATIENT
+    }
+    
+    // ============ Structs ============
+    
+    struct User {
+        address walletAddress;
+        string name;
+        UserRole role;
+        bool isVerified;
+        bool isBlacklisted;
+        uint256 reputation;
+    }
+    
+    struct DrugBatch {
+        uint256 batchId;
+        bytes32 batchHash; // IPFS hash as bytes
+        address manufacturer;
+        address currentOwner;
+        uint256 createdAt;
+        uint256 expiryDate;
+        uint256 quantity;
+        uint256 price; // Price in METMAK tokens
+        DrugStatus status;
+        string name;
+        bool recalled;
+        string recallReason;
+        bytes32 ipfsHash;
+    }
+    
+    struct Transfer {
+        uint256 transferId;
+        uint256 batchId;
+        address from;
+        address to;
+        uint256 metmakAmount;
+        uint256 timestamp;
+        string notes;
+        bool completed;
+    }
+    
+    struct ComplianceRecord {
+        uint256 batchId;
+        address regulator;
+        bool approved;
+        uint256 approvalDate;
+        string notes;
+    }
+    
+    // ============ State Variables ============
+    
+    IERC20 public metmakToken;
+    
+    Counters.Counter private batchCounter;
+    Counters.Counter private transferCounter;
+    
+    mapping(address => User) public users;
+    mapping(uint256 => DrugBatch) public batches;
+    mapping(uint256 => Transfer) public transfers;
+    mapping(uint256 => ComplianceRecord) public compliance;
+    mapping(bytes32 => bool) public batchExists;
+    mapping(address => uint256[]) public userBatches;
+    mapping(uint256 => uint256[]) public batchTransferHistory;
+    
+    uint256 public platformFeePercentage = 3;
+    address public platformFeeCollector;
+    
+    bool public paused = false;
+    
+    // ============ Events ============
+    
+    event UserRegistered(address indexed user, UserRole role, string name);
+    event BatchCreated(
+        uint256 indexed batchId,
+        address indexed manufacturer,
+        string name,
+        uint256 expiryDate,
+        uint256 quantity
+    );
+    event BatchTransferred(
+        uint256 indexed batchId,
+        address indexed from,
+        address indexed to,
+        uint256 transferId,
+        uint256 metmakAmount
+    );
+    event ComplianceApproved(
+        uint256 indexed batchId,
+        address indexed regulator
+    );
+    event BatchRecalled(
+        uint256 indexed batchId,
+        address indexed initiator,
+        string reason
+    );
+    event BatchExpired(uint256 indexed batchId);
+    event PlatformFeeUpdated(uint256 oldFee, uint256 newFee);
+    
+    // ============ Modifiers ============
+    
+    modifier onlyRole(UserRole _role) {
+        require(users[msg.sender].isVerified, "User not verified");
+        require(users[msg.sender].role == _role, "Insufficient role");
+        _;
+    }
+    
+    modifier whenNotPaused() {
+        require(!paused, "Contract is paused");
+        _;
+    }
+    
+    modifier userExists(address _user) {
+        require(users[_user].walletAddress != address(0), "User does not exist");
+        require(!users[_user].isBlacklisted, "User is blacklisted");
+        _;
+    }
+    
+    modifier batchExists(uint256 _batchId) {
+        require(batches[_batchId].manufacturer != address(0), "Batch does not exist");
+        _;
+    }
+    
+    // ============ Constructor ============
+    
+    constructor(address _metmakToken) {
+        metmakToken = IERC20(_metmakToken);
+        platformFeeCollector = msg.sender;
+    }
+    
+    // ============ User Management ============
+    
+    /**
+     * @dev Register a new user in the supply chain
+     */
+    function registerUser(
+        string memory _name,
+        UserRole _role
+    ) external whenNotPaused {
+        require(users[msg.sender].walletAddress == address(0), "User already registered");
+        require(bytes(_name).length > 0, "Name cannot be empty");
+        
+        User storage user = users[msg.sender];
+        user.walletAddress = msg.sender;
+        user.name = _name;
+        user.role = _role;
+        user.isVerified = false;
+        user.isBlacklisted = false;
+        user.reputation = 0;
+        
+        emit UserRegistered(msg.sender, _role, _name);
+    }
+    
+    /**
+     * @dev Verify a user (only regulator)
+     */
+    function verifyUser(address _user)
+        external
+        onlyRole(UserRole.REGULATOR)
+    {
+        require(users[_user].walletAddress != address(0), "User not found");
+        users[_user].isVerified = true;
+    }
+    
+    /**
+     * @dev Blacklist/unblacklist user (only owner)
+     */
+    function setUserBlacklist(address _user, bool _status)
+        external
+        onlyOwner
+    {
+        users[_user].isBlacklisted = _status;
+    }
+    
+    // ============ Drug Batch Management ============
+    
+    /**
+     * @dev Create new drug batch
+     */
+    function createDrugBatch(
+        string memory _name,
+        uint256 _expiryDate,
+        uint256 _quantity,
+        uint256 _price,
+        bytes32 _ipfsHash
+    )
+        external
+        onlyRole(UserRole.MANUFACTURER)
+        whenNotPaused
+        returns (uint256)
+    {
+        require(_expiryDate > block.timestamp, "Invalid expiry date");
+        require(_quantity > 0, "Quantity must be > 0");
+        require(_ipfsHash != bytes32(0), "Invalid IPFS hash");
+        require(!batchExists[_ipfsHash], "Batch with this hash already exists");
+        
+        uint256 batchId = batchCounter.current();
+        batchCounter.increment();
+        
+        DrugBatch storage batch = batches[batchId];
+        batch.batchId = batchId;
+        batch.batchHash = _ipfsHash;
+        batch.manufacturer = msg.sender;
+        batch.currentOwner = msg.sender;
+        batch.createdAt = block.timestamp;
+        batch.expiryDate = _expiryDate;
+        batch.quantity = _quantity;
+        batch.price = _price;
+        batch.status = DrugStatus.CREATED;
+        batch.name = _name;
+        batch.recalled = false;
+        batch.ipfsHash = _ipfsHash;
+        
+        batchExists[_ipfsHash] = true;
+        userBatches[msg.sender].push(batchId);
+        
+        emit BatchCreated(batchId, msg.sender, _name, _expiryDate, _quantity);
+        
+        return batchId;
+    }
+    
+    /**
+     * @dev Transfer drug ownership
+     */
+    function transferDrug(
+        uint256 _batchId,
+        address _to,
+        uint256 _metmakAmount,
+        string memory _notes
+    )
+        external
+        nonReentrant
+        userExists(_to)
+        batchExists(_batchId)
+        whenNotPaused
+        returns (uint256)
+    {
+        DrugBatch storage batch = batches[_batchId];
+        
+        require(batch.currentOwner == msg.sender, "Not the current owner");
+        require(!batch.recalled, "Batch is recalled");
+        require(batch.status != DrugStatus.DISPENSED, "Cannot transfer dispensed drug");
+        require(batch.expiryDate > block.timestamp, "Batch has expired");
+        require(_to != msg.sender, "Cannot transfer to self");
+        
+        // Transfer METMAK tokens
+        uint256 platformFee = (_metmakAmount * platformFeePercentage) / 100;
+        uint256 ownerAmount = _metmakAmount - platformFee;
+        
+        require(
+            metmakToken.transferFrom(msg.sender, _to, ownerAmount),
+            "METMAK transfer failed"
+        );
+        require(
+            metmakToken.transferFrom(msg.sender, platformFeeCollector, platformFee),
+            "Platform fee transfer failed"
+        );
+        
+        // Record transfer
+        uint256 transferId = transferCounter.current();
+        transferCounter.increment();
+        
+        Transfer storage transfer = transfers[transferId];
+        transfer.transferId = transferId;
+        transfer.batchId = _batchId;
+        transfer.from = msg.sender;
+        transfer.to = _to;
+        transfer.metmakAmount = _metmakAmount;
+        transfer.timestamp = block.timestamp;
+        transfer.notes = _notes;
+        transfer.completed = true;
+        
+        // Update batch
+        batch.currentOwner = _to;
+        batch.status = DrugStatus.IN_TRANSIT;
+        
+        batchTransferHistory[_batchId].push(transferId);
+        userBatches[_to].push(_batchId);
+        
+        emit BatchTransferred(_batchId, msg.sender, _to, transferId, _metmakAmount);
+        
+        return transferId;
+    }
+    
+    /**
+     * @dev Update batch status
+     */
+    function updateBatchStatus(
+        uint256 _batchId,
+        DrugStatus _newStatus
+    )
+        external
+        batchExists(_batchId)
+    {
+        DrugBatch storage batch = batches[_batchId];
+        require(
+            msg.sender == batch.currentOwner || msg.sender == batch.manufacturer,
+            "Not authorized"
+        );
+        
+        batch.status = _newStatus;
+    }
+    
+    /**
+     * @dev Recall a batch (emergency)
+     */
+    function recallBatch(
+        uint256 _batchId,
+        string memory _reason
+    )
+        external
+        batchExists(_batchId)
+    {
+        DrugBatch storage batch = batches[_batchId];
+        
+        require(
+            msg.sender == batch.manufacturer ||
+            users[msg.sender].role == UserRole.REGULATOR,
+            "Not authorized"
+        );
+        require(!batch.recalled, "Batch already recalled");
+        
+        batch.recalled = true;
+        batch.recallReason = _reason;
+        batch.status = DrugStatus.RECALLED;
+        
+        emit BatchRecalled(_batchId, msg.sender, _reason);
+    }
+    
+    // ============ Compliance & Verification ============
+    
+    /**
+     * @dev Approve batch compliance (regulator)
+     */
+    function approveCompliance(
+        uint256 _batchId,
+        string memory _notes
+    )
+        external
+        onlyRole(UserRole.REGULATOR)
+        batchExists(_batchId)
+    {
+        ComplianceRecord storage record = compliance[_batchId];
+        record.batchId = _batchId;
+        record.regulator = msg.sender;
+        record.approved = true;
+        record.approvalDate = block.timestamp;
+        record.notes = _notes;
+        
+        emit ComplianceApproved(_batchId, msg.sender);
+    }
+    
+    /**
+     * @dev Check if batch is authentic
+     */
+    function verifyBatch(uint256 _batchId)
+        external
+        view
+        batchExists(_batchId)
+        returns (bool authentic, bool hasCompliance, bool isRecalled, bool isExpired)
+    {
+        DrugBatch storage batch = batches[_batchId];
+        
+        authentic = !batch.recalled;
+        hasCompliance = compliance[_batchId].approved;
+        isRecalled = batch.recalled;
+        isExpired = batch.expiryDate < block.timestamp;
+        
+        return (authentic, hasCompliance, isRecalled, isExpired);
+    }
+    
+    // ============ Query Functions ============
+    
+    /**
+     * @dev Get batch details
+     */
+    function getBatch(uint256 _batchId)
+        external
+        view
+        batchExists(_batchId)
+        returns (DrugBatch memory)
+    {
+        return batches[_batchId];
+    }
+    
+    /**
+     * @dev Get user details
+     */
+    function getUser(address _user)
+        external
+        view
+        returns (User memory)
+    {
+        return users[_user];
+    }
+    
+    /**
+     * @dev Get batch transfer history
+     */
+    function getBatchHistory(uint256 _batchId)
+        external
+        view
+        returns (Transfer[] memory)
+    {
+        uint256[] storage transferIds = batchTransferHistory[_batchId];
+        Transfer[] memory history = new Transfer[](transferIds.length);
+        
+        for (uint i = 0; i < transferIds.length; i++) {
+            history[i] = transfers[transferIds[i]];
+        }
+        
+        return history;
+    }
+    
+    /**
+     * @dev Get user batches
+     */
+    function getUserBatches(address _user)
+        external
+        view
+        returns (uint256[] memory)
+    {
+        return userBatches[_user];
+    }
+    
+    // ============ Admin Functions ============
+    
+    /**
+     * @dev Update platform fee
+     */
+    function setPlatformFee(uint256 _newFee)
+        external
+        onlyOwner
+    {
+        require(_newFee <= 10, "Fee cannot exceed 10%");
+        platformFeePercentage = _newFee;
+        emit PlatformFeeUpdated(platformFeePercentage, _newFee);
+    }
+    
+    /**
+     * @dev Set fee collector address
+     */
+    function setFeeCollector(address _newCollector)
+        external
+        onlyOwner
+    {
+        require(_newCollector != address(0), "Invalid address");
+        platformFeeCollector = _newCollector;
+    }
+    
+    /**
+     * @dev Pause/unpause contract
+     */
+    function setPause(bool _status)
+        external
+        onlyOwner
+    {
+        paused = _status;
+    }
+}

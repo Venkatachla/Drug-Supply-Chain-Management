@@ -1,0 +1,407 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+/**
+ * @title ComplianceVerificationContract
+ * @dev Handles compliance checks, audits, and regulatory approvals
+ * Features:
+ * - Multi-level verification
+ * - Audit trail generation
+ * - Compliance scoring
+ * - Regulatory alerts
+ */
+
+import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+
+contract ComplianceVerificationContract is Ownable, ReentrancyGuard {
+    
+    // ============ Enums & Structs ============
+    
+    enum VerificationLevel {
+        UNVERIFIED,
+        BASIC,
+        STANDARD,
+        PREMIUM,
+        CERTIFIED
+    }
+    
+    enum AnomalyType {
+        NONE,
+        TEMPERATURE_BREACH,
+        HUMIDITY_DEVIATION,
+        FAKE_PRODUCT_DETECTED,
+        MISSING_DOCUMENTATION,
+        SUPPLY_DELAY,
+        QUANTITY_MISMATCH,
+        EXPIRY_MANIPULATION
+    }
+    
+    struct ComplianceScore {
+        uint256 batchId;
+        uint256 totalScore; // 0-100
+        uint256 manufacturerScore;
+        uint256 transportScore;
+        uint256 storageScore;
+        uint256 handlingScore;
+        bool passed;
+    }
+    
+    struct AnomalyDetection {
+        uint256 anomalyId;
+        uint256 batchId;
+        AnomalyType anomalyType;
+        uint256 detectionTime;
+        uint256 severity; // 1-5 (1=low, 5=critical)
+        string description;
+        address detectedBy;
+        bool resolved;
+        uint256 resolutionTime;
+        string resolution;
+    }
+    
+    struct AuditLog {
+        uint256 auditId;
+        uint256 batchId;
+        address auditor;
+        uint256 auditTime;
+        string findings;
+        bool passed;
+        string remarks;
+    }
+    
+    // ============ State Variables ============
+    
+    mapping(uint256 => ComplianceScore) public complianceScores;
+    mapping(uint256 => AnomalyDetection[]) public anomalies;
+    mapping(uint256 => AuditLog[]) public auditLogs;
+    mapping(uint256 => VerificationLevel) public verificationLevels;
+    mapping(uint256 => bool) public batchApproved;
+    
+    uint256 public anomalyCounter;
+    uint256 public auditCounter;
+    
+    address public aiEngine; // AI model address
+    address[] public regulators;
+    mapping(address => bool) public isRegulator;
+    
+    // Thresholds
+    uint256 public minComplianceScore = 70;
+    uint256 public criticalAnomalySeverity = 4;
+    
+    // ============ Events ============
+    
+    event ComplianceScoreUpdated(uint256 indexed batchId, uint256 score);
+    event AnomalyDetected(uint256 indexed anomalyId, uint256 batchId, AnomalyType anomalyType);
+    event AnomalyResolved(uint256 indexed anomalyId, string resolution);
+    event AuditCompleted(uint256 indexed auditId, uint256 batchId, bool passed);
+    event BatchApproved(uint256 indexed batchId, VerificationLevel level);
+    event RegulatorAdded(address indexed regulator);
+    event RegulatorRemoved(address indexed regulator);
+    
+    // ============ Modifiers ============
+    
+    modifier onlyRegulator() {
+        require(isRegulator[msg.sender], "Not authorized regulator");
+        _;
+    }
+    
+    modifier onlyAIEngine() {
+        require(msg.sender == aiEngine, "Not AI engine");
+        _;
+    }
+    
+    // ============ Regulatory Management ============
+    
+    /**
+     * @dev Add regulator
+     */
+    function addRegulator(address _regulator)
+        external
+        onlyOwner
+    {
+        require(_regulator != address(0), "Invalid address");
+        if (!isRegulator[_regulator]) {
+            regulators.push(_regulator);
+            isRegulator[_regulator] = true;
+            emit RegulatorAdded(_regulator);
+        }
+    }
+    
+    /**
+     * @dev Remove regulator
+     */
+    function removeRegulator(address _regulator)
+        external
+        onlyOwner
+    {
+        isRegulator[_regulator] = false;
+        emit RegulatorRemoved(_regulator);
+    }
+    
+    /**
+     * @dev Set AI engine address
+     */
+    function setAIEngine(address _aiEngine)
+        external
+        onlyOwner
+    {
+        require(_aiEngine != address(0), "Invalid address");
+        aiEngine = _aiEngine;
+    }
+    
+    // ============ Compliance Scoring ============
+    
+    /**
+     * @dev Update compliance score
+     */
+    function updateComplianceScore(
+        uint256 _batchId,
+        uint256 _manufacturerScore,
+        uint256 _transportScore,
+        uint256 _storageScore,
+        uint256 _handlingScore
+    )
+        external
+        onlyAIEngine
+        returns (bool)
+    {
+        require(_manufacturerScore <= 100, "Invalid score");
+        require(_transportScore <= 100, "Invalid score");
+        require(_storageScore <= 100, "Invalid score");
+        require(_handlingScore <= 100, "Invalid score");
+        
+        uint256 totalScore = (
+            _manufacturerScore +
+            _transportScore +
+            _storageScore +
+            _handlingScore
+        ) / 4;
+        
+        ComplianceScore storage score = complianceScores[_batchId];
+        score.batchId = _batchId;
+        score.totalScore = totalScore;
+        score.manufacturerScore = _manufacturerScore;
+        score.transportScore = _transportScore;
+        score.storageScore = _storageScore;
+        score.handlingScore = _handlingScore;
+        score.passed = totalScore >= minComplianceScore;
+        
+        emit ComplianceScoreUpdated(_batchId, totalScore);
+        
+        return score.passed;
+    }
+    
+    /**
+     * @dev Get compliance score
+     */
+    function getComplianceScore(uint256 _batchId)
+        external
+        view
+        returns (ComplianceScore memory)
+    {
+        return complianceScores[_batchId];
+    }
+    
+    // ============ Anomaly Detection ============
+    
+    /**
+     * @dev Report anomaly (called by AI or sensors)
+     */
+    function reportAnomaly(
+        uint256 _batchId,
+        AnomalyType _anomalyType,
+        uint256 _severity,
+        string memory _description
+    )
+        external
+        onlyAIEngine
+        returns (uint256)
+    {
+        require(_severity >= 1 && _severity <= 5, "Invalid severity");
+        
+        uint256 anomalyId = anomalyCounter++;
+        
+        AnomalyDetection memory anomaly = AnomalyDetection({
+            anomalyId: anomalyId,
+            batchId: _batchId,
+            anomalyType: _anomalyType,
+            detectionTime: block.timestamp,
+            severity: _severity,
+            description: _description,
+            detectedBy: msg.sender,
+            resolved: false,
+            resolutionTime: 0,
+            resolution: ""
+        });
+        
+        anomalies[_batchId].push(anomaly);
+        
+        // If severity is critical, flag batch
+        if (_severity >= criticalAnomalySeverity) {
+            batchApproved[_batchId] = false;
+        }
+        
+        emit AnomalyDetected(anomalyId, _batchId, _anomalyType);
+        
+        return anomalyId;
+    }
+    
+    /**
+     * @dev Resolve anomaly
+     */
+    function resolveAnomaly(
+        uint256 _batchId,
+        uint256 _anomalyIndex,
+        string memory _resolution
+    )
+        external
+        onlyRegulator
+    {
+        require(_anomalyIndex < anomalies[_batchId].length, "Invalid index");
+        
+        AnomalyDetection storage anomaly = anomalies[_batchId][_anomalyIndex];
+        anomaly.resolved = true;
+        anomaly.resolutionTime = block.timestamp;
+        anomaly.resolution = _resolution;
+        
+        emit AnomalyResolved(anomaly.anomalyId, _resolution);
+    }
+    
+    /**
+     * @dev Get batch anomalies
+     */
+    function getAnomalies(uint256 _batchId)
+        external
+        view
+        returns (AnomalyDetection[] memory)
+    {
+        return anomalies[_batchId];
+    }
+    
+    /**
+     * @dev Get anomaly count for batch
+     */
+    function getAnomalyCount(uint256 _batchId)
+        external
+        view
+        returns (uint256)
+    {
+        return anomalies[_batchId].length;
+    }
+    
+    // ============ Audit Processing ============
+    
+    /**
+     * @dev Complete audit
+     */
+    function completeAudit(
+        uint256 _batchId,
+        string memory _findings,
+        bool _passed,
+        string memory _remarks
+    )
+        external
+        onlyRegulator
+        returns (uint256)
+    {
+        uint256 auditId = auditCounter++;
+        
+        AuditLog memory audit = AuditLog({
+            auditId: auditId,
+            batchId: _batchId,
+            auditor: msg.sender,
+            auditTime: block.timestamp,
+            findings: _findings,
+            passed: _passed,
+            remarks: _remarks
+        });
+        
+        auditLogs[_batchId].push(audit);
+        
+        if (_passed) {
+            batchApproved[_batchId] = true;
+        }
+        
+        emit AuditCompleted(auditId, _batchId, _passed);
+        
+        return auditId;
+    }
+    
+    /**
+     * @dev Get audit logs for batch
+     */
+    function getAuditLogs(uint256 _batchId)
+        external
+        view
+        returns (AuditLog[] memory)
+    {
+        return auditLogs[_batchId];
+    }
+    
+    // ============ Final Verification ============
+    
+    /**
+     * @dev Approve batch for distribution
+     */
+    function approveBatch(
+        uint256 _batchId,
+        VerificationLevel _level
+    )
+        external
+        onlyRegulator
+        returns (bool)
+    {
+        require(complianceScores[_batchId].passed, "Compliance check failed");
+        
+        // Check if all critical anomalies are resolved
+        AnomalyDetection[] storage batchAnomalies = anomalies[_batchId];
+        for (uint i = 0; i < batchAnomalies.length; i++) {
+            if (batchAnomalies[i].severity >= criticalAnomalySeverity) {
+                require(batchAnomalies[i].resolved, "Critical anomaly not resolved");
+            }
+        }
+        
+        verificationLevels[_batchId] = _level;
+        batchApproved[_batchId] = true;
+        
+        emit BatchApproved(_batchId, _level);
+        
+        return true;
+    }
+    
+    /**
+     * @dev Check if batch is approved
+     */
+    function isBatchApproved(uint256 _batchId)
+        external
+        view
+        returns (bool)
+    {
+        return batchApproved[_batchId];
+    }
+    
+    /**
+     * @dev Get verification level
+     */
+    function getVerificationLevel(uint256 _batchId)
+        external
+        view
+        returns (VerificationLevel)
+    {
+        return verificationLevels[_batchId];
+    }
+    
+    // ============ Admin Functions ============
+    
+    /**
+     * @dev Update minimum compliance score
+     */
+    function setMinComplianceScore(uint256 _newScore)
+        external
+        onlyOwner
+    {
+        require(_newScore >= 50 && _newScore <= 100, "Invalid score");
+        minComplianceScore = _newScore;
+    }
+}
