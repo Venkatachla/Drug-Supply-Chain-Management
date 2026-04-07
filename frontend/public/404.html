@@ -5,13 +5,18 @@
     <title>DrugChain - Blockchain Drug Supply Chain</title>
     <script>
       // Single Page App routing for GitHub Pages.
-      // Encodes the full URL into a redirect query param and sends the browser
-      // back to the root index.html, which then decodes and replaces history.
+      // Encodes the route path into a query param so the browser lands on
+      // index.html (via the 404 redirect), which then decodes and restores
+      // the original URL via History API.
       var l = window.location;
+      // Remove the repo-name prefix (first two path segments) to isolate the
+      // client-side route, then redirect to the repo root with it as ?p=.
+      var repoRoot = l.pathname.split('/').slice(0, 2).join('/');
+      var routePath = '/' + l.pathname.slice(1).split('/').slice(1).join('/');
       l.replace(
         l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
-        l.pathname.split('/').slice(0, 2).join('/') +
-        '/?p=/' + l.pathname.slice(1).split('/').slice(1).join('/').replace(/&/g, '~and~') +
+        repoRoot +
+        '/?p=' + routePath.replace(/&/g, '~and~') +
         (l.search ? '&q=' + l.search.slice(1).replace(/&/g, '~and~') : '') +
         l.hash
       );

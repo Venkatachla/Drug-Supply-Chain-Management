@@ -21,11 +21,11 @@
           window.history.replaceState(null, null, url.pathname + url.search + url.hash);
         }
         // Handle ?p= encoding from 404.html
-        var l = window.location;
-        if (l.search[1] === 'p') {
-          var decoded = l.search.slice(1).split('&').map(function(s) { return s.replace(/~and~/g, '&'); });
-          var path = decoded[0].slice(2);
-          var query = decoded[1] ? ('?' + decoded[1].slice(2)) : '';
+        var search = l.search;
+        if (search && search.length > 1 && search[1] === 'p') {
+          var decoded = search.slice(1).split('&').map(function(s) { return s.replace(/~and~/g, '&'); });
+          var path = decoded[0] && decoded[0].length > 2 ? decoded[0].slice(2) : '';
+          var query = decoded[1] && decoded[1].length > 2 ? ('?' + decoded[1].slice(2)) : '';
           window.history.replaceState(null, null,
             l.pathname.split('/').slice(0, 2).join('/') + '/' + path + query + l.hash
           );
