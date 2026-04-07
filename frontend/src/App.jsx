@@ -17,9 +17,11 @@ import {
 } from './pages/Dashboards';
 import { DrugVerificationPage } from './pages/Verification';
 
+const BASENAME = import.meta.env.BASE_URL || '/';
+
 function App() {
   return (
-    <Router>
+    <Router basename={BASENAME}>
       <AuthProvider>
         <AppProvider>
           <div className="min-h-screen bg-primary">
