@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/Drug-Supply-Chain-Management/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Blockchain-Based Drug Supply Chain Tracking System" />
     <meta name="keywords" content="blockchain, drug, supply chain, ethereum, traceability" />
@@ -11,6 +11,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <!-- SPA routing restore for GitHub Pages 404 redirect -->
+    <script>
+      (function () {
+        var redirect = sessionStorage.getItem('redirect');
+        if (redirect) {
+          sessionStorage.removeItem('redirect');
+          var url = new URL(redirect, window.location.origin + '/Drug-Supply-Chain-Management/');
+          window.history.replaceState(null, null, url.pathname + url.search + url.hash);
+        }
+        // Handle ?p= encoding from 404.html
+        var search = l.search;
+        if (search && search.length > 1 && search[1] === 'p') {
+          var decoded = search.slice(1).split('&').map(function(s) { return s.replace(/~and~/g, '&'); });
+          var path = decoded[0] && decoded[0].length > 2 ? decoded[0].slice(2) : '';
+          var query = decoded[1] && decoded[1].length > 2 ? ('?' + decoded[1].slice(2)) : '';
+          window.history.replaceState(null, null,
+            l.pathname.split('/').slice(0, 2).join('/') + '/' + path + query + l.hash
+          );
+        }
+      }());
+    </script>
   </head>
   <body>
     <div id="root"></div>
